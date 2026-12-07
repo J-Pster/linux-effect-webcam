@@ -1,15 +1,9 @@
-<p align="center">
-  <img src="./assets/hero-banner.png" alt="Hero preview of linux-effect-webcam comparing raw webcam input against OBS Virtual Camera with AI background blur, with the Ctrl+Alt+C On/Off Cam shortcut and zero standby CPU stats" width="100%" />
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT license badge" />
-  <img src="https://img.shields.io/badge/Linux-Ubuntu%20%7C%20Fedora%20%7C%20Arch-1f2937?style=flat-square" alt="Supported Linux distributions" />
-  <img src="https://img.shields.io/badge/Video-OBS%20%2B%20v4l2loopback-4f46e5?style=flat-square" alt="OBS Studio and v4l2loopback stack" />
-  <img src="https://img.shields.io/badge/Standby-0%25%20CPU%20%7C%200%20MB%20RAM-16a34a?style=flat-square" alt="Zero standby CPU and RAM usage" />
-</p>
-
 # linux-effect-webcam
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
+![Linux](https://img.shields.io/badge/Linux-Ubuntu%20%7C%20Fedora%20%7C%20Arch-1f2937?style=flat-square)
+![Stack](https://img.shields.io/badge/Video-OBS%20%2B%20v4l2loopback-4f46e5?style=flat-square)
+![Standby](https://img.shields.io/badge/Standby-0%25%20CPU%20%7C%200%20MB%20RAM-16a34a?style=flat-square)
 
 One script that sets up a virtual webcam with AI background blur on Linux and gives you a `Ctrl+Alt+C` shortcut (plus an `On/Off Cam` app menu button) to turn it on before a call and kill it right after.
 
@@ -19,7 +13,19 @@ Turning it into a single toggle solved the whole thing. Press `Ctrl+Alt+C`, wait
 
 ## Pipeline and standby cost
 
-![Video pipeline from physical webcam through OBS Studio and v4l2loopback to any Linux app, alongside measured standby CPU and RAM comparison between always-on OBS and the On/Off Cam toggle](./assets/architecture-and-benchmark.png)
+```mermaid
+flowchart LR
+    A["Physical webcam (/dev/v4l/by-id/...)"] --> B["OBS Studio + RVM MobileNetV3 blur"]
+    B --> C["v4l2loopback (/dev/video10)"]
+    C --> D["Meet, Zoom, Discord, Teams"]
+```
+
+Measured on my 16-thread Ubuntu 26.04 desktop with no video call open:
+
+| Mode | CPU while idle | RAM (VmRSS) | Webcam LED |
+|---|---|---|---|
+| Always-on OBS in tray (1080p, 30 fps) | 245% to 550% of 1 core (15% to 34% total) | 565 MB | Always on |
+| `On/Off Cam` toggle (`Ctrl+Alt+C`) | 0% | 0 MB | Off until toggled |
 
 ## What the installer sets up
 
@@ -27,11 +33,19 @@ Running `./install.sh` leaves your existing OBS profiles alone (if you already u
 
 - Detects your physical webcam under `/dev/v4l/by-id/` so the device path survives reboots and USB hub swaps.
 - Configures `v4l2loopback` (the Linux kernel module that creates a virtual camera at `/dev/video10` named `OBS Virtual Camera`) and loads it on boot via `/etc/modules-load.d/v4l2loopback.conf`.
-- Installs `com.obsproject.Studio`, `com.obsproject.Studio.Plugin.BackgroundRemoval`, and `hu.irl.cameractrls` (a GTK GUI for exposure, focus, white balance, zoom, and anti-flicker) from Flathub as user Flatpaks.
+- Installs `com.obsproject.Studio`, `com.obsproject.Studio.Plugin.BackgroundRemoval`, and `hu.irl.cameractrls` (a GTK4 app for exposure, focus, white balance, zoom, and anti-flicker) from Flathub as user Flatpaks.
 - Writes an OBS `Webcam` scene wired to your camera in MJPG 1080p at 30 fps with the `Background Blur (AI)` filter active (blur radius 12, RVM MobileNetV3 model).
 - Installs `~/.local/bin/on-off-cam`, adds the `On/Off Cam` launcher to your application menu (you can pin it to your dock), and binds `Ctrl+Alt+C` on GNOME without overwriting your other custom shortcuts.
 
-![Ubuntu GNOME desktop showing the install.sh terminal output, Cameractrls exposure and focus sliders, and the On/Off Cam launcher with Ctrl+Alt+C](./assets/desktop-workflow.png)
+![Real terminal output showing v4l2-ctl listing OBS Virtual Camera on /dev/video10 and C922 Pro Stream Webcam on /dev/video0, followed by install.sh flags and on-off-cam status](./assets/terminal-setup.png)
+
+## Hardware camera controls
+
+The installer also pulls in `Cameractrls` so you can adjust zoom, pan, tilt, focus, exposure, and power line frequency directly on the V4L2 device before OBS applies the blur:
+
+<p align="center">
+  <img src="./assets/cameractrls.png" alt="Cameractrls GTK4 window connected to the Logitech C922 showing Zoom, Pan, Tilt, continuous autofocus toggle, and four preset buttons" width="520" />
+</p>
 
 ## Install
 
